@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Campañas Mercado Libre</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Segoe UI',sans-serif; background:#f0f2f5; color:#1a1a2e; }
+
+header {
+  background: linear-gradient(135deg,#FFE600 0%,#FFC300 100%);
+  padding: 22px 32px;
+  display: flex; align-items: center; gap: 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+}
+.ml-logo { background:#fff; border-radius:10px; padding:6px 12px; font-weight:900; font-size:18px; color:#2d3277; }
+header h1 { font-size:20px; font-weight:700; color:#1a1a2e; }
+header p { font-size:12px; color:#3d3d3d; margin-top:2px; }
+.header-badges { display:flex; gap:8px; margin-top:6px; flex-wrap:wrap; }
+.hbadge { background:rgba(0,0,0,0.12); border-radius:20px; padding:2px 10px; font-size:11px; font-weight:700; color:#1a1a2e; }
+
+.tabs { background:#fff; border-bottom:2px solid #FFE600; display:flex; padding:0 32px; overflow-x:auto; }
+.tab { padding:14px 20px; cursor:pointer; font-size:13px; font-weight:600; color:#666; border-bottom:3px solid transparent; margin-bottom:-2px; transition:all .2s; white-space:nowrap; }
+.tab.active { color:#2d3277; border-bottom-color:#2d3277; }
+.tab:hover { color:#2d3277; background:#f9f9f9; }
+
+.content { padding:24px 32px; }
+.section { display:none; }
+.section.active { display:block; }
+
+.kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px; }
+.kpi-card { background:#fff; border-radius:14px; padding:18px; box-shadow:0 2px 8px rgba(0,0,0,0.06); border-left:4px solid #FFE600; }
+.kpi-label { font-size:11px; color:#888; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+.kpi-value { font-size:26px; font-weight:800; color:#1a1a2e; margin:6px 0 2px; line-height:1; }
+.kpi-sub { font-size:11px; color:#999; }
+.kpi-var { font-size:12px; font-weight:700; margin-top:5px; }
+.kpi-var.up { color:#27ae60; }
+.kpi-var.down { color:#e74c3c; }
+.kpi-var.warn { color:#f39c12; }
+
+.charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:20px; }
+.chart-card { background:#fff; border-radius:14px; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,0.06); }
+.chart-card.full { grid-column:1/-1; }
+.chart-title { font-size:14px; font-weight:700; color:#1a1a2e; margin-bottom:14px; display:flex; align-items:center; gap:6px; }
+canvas { max-height:240px; }
+
+.alert-box { border-radius:10px; padding:14px 18px; margin-bottom:18px; font-size:13px; line-height:1.6; }
+.alert-warning { background:#fff3cd; border-left:4px solid #ffc107; color:#856404; }
+.alert-danger { background:#f8d7da; border-left:4px solid #dc3545; color:#721c24; }
+.alert-info { background:#d1ecf1; border-left:4px solid #17a2b8; color:#0c5460; }
+.alert-success { background:#d4edda; border-left:4px solid #28a745; color:#155724; }
+
+.var-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:20px; }
+.var-card { background:#fff; border-radius:14px; padding:16px; box-shadow:0 2px 8px rgba(0,0,0,0.06); text-align:center; }
+.var-month { font-size:11px; color:#888; font-weight:700; text-transform:uppercase; margin-bottom:4px; }
+.var-metric { font-size:12px; color:#555; margin-bottom:3px; }
+.var-pct { font-size:22px; font-weight:800; }
+.var-pct.pos { color:#27ae60; }
+.var-pct.neg { color:#e74c3c; }
+.var-pct.neut { color:#f39c12; }
+
+.table-card { background:#fff; border-radius:14px; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,0.06); margin-bottom:20px; overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:12px; }
+thead th { background:#1a1a2e; color:#FFE600; padding:10px 12px; text-align:left; font-weight:700; font-size:11px; text-transform:uppercase; white-space:nowrap; }
+thead th:first-child { border-radius:6px 0 0 0; }
+thead th:last-child { border-radius:0 6px 0 0; }
+tbody tr { border-bottom:1px solid #f0f0f0; transition:background .15s; }
+tbody tr:hover { background:#fffde7; }
+tbody td { padding:9px 12px; color:#333; white-space:nowrap; }
+.badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:10px; font-weight:700; }
+.badge.activa { background:#d4edda; color:#155724; }
+.badge.pausada { background:#e2e3e5; color:#495057; }
+.badge.finalizada { background:#cce5ff; color:#004085; }
+.good { color:#27ae60; font-weight:700; }
+.bad { color:#e74c3c; }
+.warn-cell { color:#f39c12; font-weight:700; }
+
+.month-selector { display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap; }
+.month-btn { padding:7px 18px; border-radius:20px; border:2px solid #ddd; background:#fff; cursor:pointer; font-size:12px; font-weight:600; color:#555; transition:all .2s; }
+.month-btn.active { background:#FFE600; border-color:#FFE600; color:#1a1a2e; }
+.month-btn:hover { border-color:#FFE600; }
+
+.conclusions-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+.conc-card { background:#fff; border-radius:14px; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,0.06); }
+.conc-card h3 { font-size:15px; font-weight:700; margin-bottom:14px; }
+.conc-list { list-style:none; }
+.conc-list li { padding:9px 0; border-bottom:1px solid #f5f5f5; font-size:13px; line-height:1.5; color:#333; display:flex; align-items:flex-start; gap:8px; }
+.conc-list li:last-child { border-bottom:none; }
+.conc-list .icon { font-size:15px; flex-shrink:0; margin-top:1px; }
+.tag { display:inline-block; background:#fff3cd; border:1px solid #ffc107; border-radius:4px; padding:1px 5px; font-size:10px; font-weight:700; color:#856404; margin-right:3px; }
+.tag.red { background:#f8d7da; border-color:#f5c6cb; color:#721c24; }
+.tag.green { background:#d4edda; border-color:#c3e6cb; color:#155724; }
+.tag.blue { background:#d1ecf1; border-color:#bee5eb; color:#0c5460; }
+.tag.purple { background:#e8eaf6; border-color:#9fa8da; color:#3949ab; }
+
+.detail-section { margin-bottom:24px; }
+.detail-section h3 { font-size:15px; font-weight:700; margin-bottom:12px; padding-bottom:8px; border-bottom:2px solid #FFE600; }
+.section-label { font-size:13px; color:#555; margin-bottom:14px; font-weight:600; padding:8px 14px; background:#f8f9fa; border-radius:8px; display:inline-block; }
+
+footer { text-align:center; padding:18px; font-size:11px; color:#aaa; border-top:1px solid #eee; margin-top:10px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="ml-logo">ML</div>
+  <div>
+    <h1>Dashboard · Campañas Mercado Libre</h1>
+    <div class="header-badges">
+      <span class="hbadge">📢 Product Ads · Últimos 90 días (mensual)</span>
+      <span class="hbadge">🏷️ Promociones · Ene–Mar 2026</span>
+      <span class="hbadge">Generado: 08-abr-2026</span>
+    </div>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('resumen',this)">📊 Resumen</div>
+  <div class="tab" onclick="showTab('productads',this)">📢 Product Ads</div>
+  <div class="tab" onclick="showTab('variacion',this)">📈 Variación Mensual</div>
+  <div class="tab" onclick="showTab('campanas',this)">🏷️ Promociones</div>
+  <div class="tab" onclick="showTab('conclusiones',this)">💡 Análisis & Próximos Pasos</div>
+</div>
+
+<div class="content">
+
+<!-- ===== RESUMEN ===== -->
+<div id="resumen" class="section active">
+
+  <div class="alert-box alert-danger">
+    🔴 <strong>Estado crítico:</strong> Todas las campañas de Product Ads están <strong>PAUSADAS</strong> al 08-abr-2026. La cuenta no tiene ninguna publicidad activa. Abril registra 0 impresiones, 0 clics y 0 ingresos.
+  </div>
+
+  <div class="section-label">📢 PRODUCT ADS — Acumulado Enero–Marzo 2026</div>
+  <div class="kpi-grid">
+    <div class="kpi-card" style="border-left-color:#3949ab">
+      <div class="kpi-label">Inversión Total</div>
+      <div class="kpi-value" style="font-size:20px">$674K</div>
+      <div class="kpi-sub">ARS · 3 meses activos</div>
+      <div class="kpi-var warn">⚠️ Pausado en abril</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#27ae60">
+      <div class="kpi-label">Ingresos por Ads</div>
+      <div class="kpi-value" style="font-size:20px">$16.7M</div>
+      <div class="kpi-sub">ARS · Solo Ene+Feb</div>
+      <div class="kpi-var down">↓ $0 en Marzo</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#FFE600">
+      <div class="kpi-label">ROAS (Camp. Rentab.)</div>
+      <div class="kpi-value">42.5x</div>
+      <div class="kpi-sub">Obj: 9.09x · Ene 2026</div>
+      <div class="kpi-var up">↑ 4.7x sobre objetivo</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#9c27b0">
+      <div class="kpi-label">ACOS (Camp. Rentab.)</div>
+      <div class="kpi-value">2.35%</div>
+      <div class="kpi-sub">Enero 2026 · Obj ~11%</div>
+      <div class="kpi-var up">↓ Muy por debajo objetivo</div>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Impresiones Totales</div>
+      <div class="kpi-value" style="font-size:20px">1.40M</div>
+      <div class="kpi-sub">Ene: 854K · Feb: 378K · Mar: 171K</div>
+      <div class="kpi-var down">↓ Caída ~55% por mes</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Clics Totales</div>
+      <div class="kpi-value">2.514</div>
+      <div class="kpi-sub">Ene: 1.433 · Feb: 709 · Mar: 372</div>
+      <div class="kpi-var down">↓ -47.5% en Mar</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Ventas por Publicidad</div>
+      <div class="kpi-value">11</div>
+      <div class="kpi-sub">Ene: 8 · Feb: 3 · Mar: 0</div>
+      <div class="kpi-var down">↓ 0 ventas en Marzo</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">CPC · Camp. Rentabilidad</div>
+      <div class="kpi-value" style="font-size:20px">$261</div>
+      <div class="kpi-sub">Ene: $167 → Mar: $333</div>
+      <div class="kpi-var down">↑ +99% en 3 meses</div>
+    </div>
+  </div>
+
+  <div class="section-label">🏷️ PROMOCIONES — Acumulado Enero–Marzo 2026</div>
+  <div class="kpi-grid">
+    <div class="kpi-card" style="border-left-color:#856404">
+      <div class="kpi-label">Ventas Brutas</div>
+      <div class="kpi-value" style="font-size:20px">$119.8M</div>
+      <div class="kpi-sub">ARS · 25 campañas</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#856404">
+      <div class="kpi-label">Visitas Totales</div>
+      <div class="kpi-value">91.547</div>
+      <div class="kpi-sub">Acumulado 3 meses</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#856404">
+      <div class="kpi-label">Unidades Vendidas</div>
+      <div class="kpi-value">156</div>
+      <div class="kpi-sub">Acumulado 3 meses</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#e74c3c">
+      <div class="kpi-label">Campañas sin ventas</div>
+      <div class="kpi-value">11/25</div>
+      <div class="kpi-sub">44% con 0 conversiones</div>
+      <div class="kpi-var down">↓ Alta ineficiencia</div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title"><span>📢</span> Ingresos Ads vs Inversión por Mes (ARS)</div>
+      <canvas id="chartAdsROAS"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span>📉</span> Impresiones y Clics por Mes</div>
+      <canvas id="chartImpClics"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span>💰</span> Ventas Brutas Promociones por Mes (ARS)</div>
+      <canvas id="chartVentasPromo"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span>📈</span> CPC Campaña de Rentabilidad por Mes</div>
+      <canvas id="chartCPC"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PRODUCT ADS ===== -->
+<div id="productads" class="section">
+
+  <div class="alert-box alert-danger">
+    🔴 <strong>Todas las campañas están PAUSADAS.</strong> El reporte fue generado el 07-abr-2026. Abril 2026 muestra 0 en todas las métricas para las 6 campañas.
+  </div>
+  <div class="alert-box alert-info">
+    💡 <strong>Campaña de Rentabilidad</strong> es la única con resultados: ROAS 42.5x (Ene) y 25.9x (Feb) vs objetivo 9.09x. <strong>Campaña Productos Caros</strong> logró ROAS 53.2x en febrero con 1 venta indirecta. El resto: 0 ventas en todo el período.
+  </div>
+
+  <div class="detail-section">
+    <h3>📅 Enero 2026 · 08-ene al 31-ene</h3>
+    <div class="table-card" style="margin-bottom:0">
+      <table>
+        <thead><tr>
+          <th>Campaña</th><th>Pres.</th><th>ROAS Obj.</th>
+          <th>Impres.</th><th>%Gan.</th><th>%Perd.Pres.</th><th>%Perd.Rank.</th>
+          <th>Clics</th><th>CPC</th><th>CTR</th><th>CVR</th>
+          <th>Ingresos</th><th>Inversión</th><th>ACOS</th><th>ROAS</th>
+          <th>Ventas</th><th>V.Dir</th><th>V.Ind</th><th>Unid.</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Campaña Accesorios</strong></td><td>$1.000</td><td>5x</td>
+            <td class="bad">0</td><td>0%</td><td>0%</td><td>0%</td>
+            <td>0</td><td>–</td><td>–</td><td>–</td>
+            <td>$0</td><td>$0</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr style="background:#f0fff4">
+            <td><strong>Campaña de Rentabilidad</strong></td><td>$2.000</td><td>9.09x</td>
+            <td>854.339</td><td>16%</td><td class="bad">63%</td><td class="warn-cell">21%</td>
+            <td>1.433</td><td class="good">$167</td><td>0.17%</td><td class="good">0.56%</td>
+            <td class="good">$10.206.610</td><td>$240.000</td><td class="good">2.35%</td><td class="good">42.53x</td>
+            <td class="good">8</td><td>4</td><td>4</td><td class="good">4</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña gran tamaño</strong></td><td>$1.000</td><td>5x</td>
+            <td class="bad">0</td><td>0%</td><td>0%</td><td>0%</td>
+            <td>0</td><td>–</td><td>–</td><td>–</td><td>$0</td><td>$0</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña Laser de fibra</strong></td><td>$2.000</td><td>5x</td>
+            <td class="bad">0</td><td>0%</td><td>0%</td><td>0%</td>
+            <td>0</td><td>–</td><td>–</td><td>–</td><td>$0</td><td>$0</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña Productos Caros</strong></td><td>$3.000</td><td>5x</td>
+            <td class="bad">0</td><td>0%</td><td>0%</td><td>0%</td>
+            <td>0</td><td>–</td><td>–</td><td>–</td><td>$0</td><td>$0</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña Router</strong></td><td>$1.000</td><td>5x</td>
+            <td class="bad">0</td><td>0%</td><td>0%</td><td>0%</td>
+            <td>0</td><td>–</td><td>–</td><td>–</td><td>$0</td><td>$0</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="detail-section">
+    <h3>📅 Febrero 2026 · 01-feb al 28-feb</h3>
+    <div class="table-card" style="margin-bottom:0">
+      <table>
+        <thead><tr>
+          <th>Campaña</th><th>Pres.</th><th>ROAS Obj.</th>
+          <th>Impres.</th><th>%Gan.</th><th>%Perd.Pres.</th><th>%Perd.Rank.</th>
+          <th>Clics</th><th>CPC</th><th>CTR</th><th>CVR</th>
+          <th>Ingresos</th><th>Inversión</th><th>ACOS</th><th>ROAS</th>
+          <th>Ventas</th><th>V.Dir</th><th>V.Ind</th><th>Unid.</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Campaña Accesorios</strong></td><td>$1.000</td><td>5x</td>
+            <td>12.514</td><td>1%</td><td class="bad">99%</td><td>0%</td>
+            <td>22</td><td class="bad">$818</td><td>0.18%</td><td>–</td>
+            <td>$0</td><td>$18.000</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr style="background:#f0fff4">
+            <td><strong>Campaña de Rentabilidad</strong></td><td>$2.000</td><td>9.09x</td>
+            <td>232.769</td><td>5%</td><td class="bad">87%</td><td>8%</td>
+            <td>495</td><td>$283</td><td>0.21%</td><td class="good">0.40%</td>
+            <td class="good">$3.634.252</td><td>$140.164</td><td class="good">3.86%</td><td class="good">25.93x</td>
+            <td>2</td><td>1</td><td>1</td><td>1</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña gran tamaño</strong></td><td>$1.000</td><td>5x</td>
+            <td>23.895</td><td>1%</td><td class="bad">97%</td><td>1%</td>
+            <td>29</td><td>$621</td><td>0.12%</td><td>–</td>
+            <td>$0</td><td>$18.000</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña Laser de fibra</strong></td><td>$2.000</td><td>5x</td>
+            <td class="bad">0</td><td>0%</td><td>0%</td><td>0%</td>
+            <td>0</td><td>–</td><td>–</td><td>–</td><td>$0</td><td>$0</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr style="background:#fff8e1">
+            <td><strong>Campaña Productos Caros</strong></td><td>$3.000</td><td>5x</td>
+            <td>103.378</td><td>4%</td><td class="bad">93%</td><td>3%</td>
+            <td>139</td><td>$388</td><td>0.13%</td><td class="good">0.72%</td>
+            <td class="good">$2.870.901</td><td>$54.000</td><td class="good">1.88%</td><td class="good">53.16x</td>
+            <td>1</td><td>0</td><td>1</td><td>0</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña Router</strong></td><td>$1.000</td><td>5x</td>
+            <td>5.624</td><td>1%</td><td class="bad">98%</td><td>1%</td>
+            <td>24</td><td>$750</td><td>0.43%</td><td>–</td>
+            <td>$0</td><td>$18.000</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="detail-section">
+    <h3>📅 Marzo 2026 · 01-mar al 31-mar</h3>
+    <div class="alert-box alert-danger" style="margin-bottom:12px">⚠️ <strong>0 ventas en Product Ads</strong> durante todo marzo. 372 clics, $208.000 invertidos, ingresos = $0. Todas las campañas con datos muestran CVR vacío.</div>
+    <div class="table-card" style="margin-bottom:0">
+      <table>
+        <thead><tr>
+          <th>Campaña</th><th>Pres.</th><th>ROAS Obj.</th>
+          <th>Impres.</th><th>%Gan.</th><th>%Perd.Pres.</th><th>%Perd.Rank.</th>
+          <th>Clics</th><th>CPC</th><th>CTR</th><th>CVR</th>
+          <th>Ingresos</th><th>Inversión</th><th>ACOS</th><th>ROAS</th>
+          <th>Ventas</th><th>V.Dir</th><th>V.Ind</th><th>Unid.</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Campaña Accesorios</strong></td><td>$1.000</td><td>5x</td>
+            <td>10.692</td><td>0%</td><td class="bad">99%</td><td>0%</td>
+            <td>30</td><td class="bad">$867</td><td>0.28%</td><td>–</td>
+            <td class="bad">$0</td><td>$26.000</td><td>–</td><td>–</td><td class="bad">0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña de Rentabilidad</strong></td><td>$2.000</td><td>9.09x</td>
+            <td>66.280</td><td>2%</td><td class="bad">95%</td><td>3%</td>
+            <td>156</td><td>$333</td><td>0.24%</td><td class="bad">–</td>
+            <td class="bad">$0</td><td>$52.000</td><td>–</td><td class="bad">0x</td>
+            <td class="bad">0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña gran tamaño</strong></td><td>$1.000</td><td>5x</td>
+            <td>16.546</td><td>0%</td><td class="bad">99%</td><td>0%</td>
+            <td>27</td><td class="bad">$963</td><td>0.16%</td><td>–</td>
+            <td class="bad">$0</td><td>$26.000</td><td>–</td><td>–</td><td class="bad">0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña Laser de fibra</strong></td><td>$2.000</td><td>5x</td>
+            <td class="bad">0</td><td>0%</td><td>0%</td><td>0%</td>
+            <td>0</td><td>–</td><td>–</td><td>–</td><td>$0</td><td>$0</td><td>–</td><td>–</td><td>0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña Productos Caros</strong></td><td>$3.000</td><td>5x</td>
+            <td>64.814</td><td>1%</td><td class="bad">98%</td><td>1%</td>
+            <td>109</td><td>$716</td><td>0.17%</td><td>–</td>
+            <td class="bad">$0</td><td>$78.000</td><td>–</td><td>–</td><td class="bad">0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+          <tr>
+            <td><strong>Campaña Router</strong></td><td>$1.000</td><td>5x</td>
+            <td>13.000</td><td>2%</td><td class="bad">96%</td><td>1%</td>
+            <td>50</td><td>$520</td><td>0.38%</td><td>–</td>
+            <td class="bad">$0</td><td>$26.000</td><td>–</td><td>–</td><td class="bad">0</td><td>0</td><td>0</td><td>0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="detail-section">
+    <h3>📅 Abril 2026 · 01-abr al 08-abr — Sin actividad</h3>
+    <div class="alert-box alert-danger">🔴 Las 6 campañas están pausadas. 0 impresiones · 0 clics · 0 inversión · 0 ingresos · 0 ventas. La cuenta no tiene presencia publicitaria activa.</div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title"><span>🚨</span> % Impresiones Perdidas por Presupuesto vs Ranking</div>
+      <canvas id="chartImprPerdidas"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span>💸</span> CPC por Campaña con datos (Febrero)</div>
+      <canvas id="chartCPCcampana"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ===== VARIACIÓN MENSUAL ===== -->
+<div id="variacion" class="section">
+
+  <div class="section-label">📢 Product Ads — Variación Mes a Mes</div>
+  <div class="var-grid">
+    <div class="var-card"><div class="var-month">Feb vs Ene · Inversión</div><div class="var-pct neut">▲ +3.4%</div><div style="font-size:11px;color:#888">$240K → $248K</div></div>
+    <div class="var-card"><div class="var-month">Feb vs Ene · Impresiones</div><div class="var-pct neg">▼ -55.8%</div><div style="font-size:11px;color:#888">854K → 378K</div></div>
+    <div class="var-card"><div class="var-month">Feb vs Ene · Clics</div><div class="var-pct neg">▼ -50.5%</div><div style="font-size:11px;color:#888">1.433 → 709</div></div>
+    <div class="var-card"><div class="var-month">Mar vs Feb · Inversión</div><div class="var-pct neg">▼ -16.2%</div><div style="font-size:11px;color:#888">$248K → $208K</div></div>
+    <div class="var-card"><div class="var-month">Mar vs Feb · Impresiones</div><div class="var-pct neg">▼ -54.7%</div><div style="font-size:11px;color:#888">378K → 171K</div></div>
+    <div class="var-card"><div class="var-month">Mar vs Feb · Clics</div><div class="var-pct neg">▼ -47.5%</div><div style="font-size:11px;color:#888">709 → 372</div></div>
+    <div class="var-card"><div class="var-month">Feb vs Ene · Ingresos</div><div class="var-pct neg">▼ -36.3%</div><div style="font-size:11px;color:#888">$10.2M → $6.5M</div></div>
+    <div class="var-card"><div class="var-month">Mar vs Feb · Ingresos</div><div class="var-pct neg">▼ -100%</div><div style="font-size:11px;color:#888">$6.5M → $0</div></div>
+    <div class="var-card"><div class="var-month">CPC Rentab · Feb vs Ene</div><div class="var-pct neg">▲ +69.4%</div><div style="font-size:11px;color:#888">$167 → $283</div></div>
+  </div>
+
+  <div class="section-label" style="margin-top:8px">🏷️ Promociones — Variación Mes a Mes</div>
+  <div class="var-grid">
+    <div class="var-card"><div class="var-month">Feb vs Ene · Ventas Brutas</div><div class="var-pct neg">▼ -64.1%</div><div style="font-size:11px;color:#888">$43.4M → $15.6M</div></div>
+    <div class="var-card"><div class="var-month">Feb vs Ene · Visitas</div><div class="var-pct pos">▲ +68.4%</div><div style="font-size:11px;color:#888">38.910 → 65.527</div></div>
+    <div class="var-card"><div class="var-month">Feb vs Ene · Unidades</div><div class="var-pct neg">▼ -22.5%</div><div style="font-size:11px;color:#888">71 → 55</div></div>
+    <div class="var-card"><div class="var-month">Mar vs Feb · Ventas Brutas</div><div class="var-pct pos">▲ +291.1%</div><div style="font-size:11px;color:#888">$15.6M → $60.9M</div></div>
+    <div class="var-card"><div class="var-month">Mar vs Feb · Visitas</div><div class="var-pct neg">▼ -86.7%</div><div style="font-size:11px;color:#888">65.527 → 8.727</div></div>
+    <div class="var-card"><div class="var-month">Mar vs Feb · Ticket Prom.</div><div class="var-pct pos">▲ +80.5%</div><div style="font-size:11px;color:#888">$1.3M → $2.3M</div></div>
+  </div>
+
+  <div class="table-card">
+    <div class="chart-title">📋 Tabla Completa de Variaciones</div>
+    <table>
+      <thead><tr><th>Fuente</th><th>Métrica</th><th>Enero</th><th>Febrero</th><th>Var% Feb/Ene</th><th>Marzo</th><th>Var% Mar/Feb</th></tr></thead>
+      <tbody>
+        <tr><td><span style="background:#e8eaf6;color:#3949ab;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Ads</span></td><td>Inversión (ARS)</td><td>$240.000</td><td>$248.163</td><td class="warn-cell">▲ +3.4%</td><td>$208.000</td><td class="bad">▼ -16.2%</td></tr>
+        <tr><td><span style="background:#e8eaf6;color:#3949ab;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Ads</span></td><td>Ingresos por Ads (ARS)</td><td>$10.206.610</td><td>$6.505.153</td><td class="bad">▼ -36.3%</td><td>$0</td><td class="bad">▼ -100%</td></tr>
+        <tr><td><span style="background:#e8eaf6;color:#3949ab;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Ads</span></td><td>Impresiones totales</td><td>854.339</td><td>378.180</td><td class="bad">▼ -55.8%</td><td>171.332</td><td class="bad">▼ -54.7%</td></tr>
+        <tr><td><span style="background:#e8eaf6;color:#3949ab;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Ads</span></td><td>Clics totales</td><td>1.433</td><td>709</td><td class="bad">▼ -50.5%</td><td>372</td><td class="bad">▼ -47.5%</td></tr>
+        <tr><td><span style="background:#e8eaf6;color:#3949ab;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Ads</span></td><td>CPC · Campaña Rentabilidad</td><td>$167</td><td>$283</td><td class="bad">▲ +69.5%</td><td>$333</td><td class="bad">▲ +17.7%</td></tr>
+        <tr><td><span style="background:#e8eaf6;color:#3949ab;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Ads</span></td><td>ROAS · Campaña Rentabilidad</td><td>42.53x</td><td>25.93x</td><td class="bad">▼ -39.0%</td><td>n/d</td><td>–</td></tr>
+        <tr><td><span style="background:#e8eaf6;color:#3949ab;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Ads</span></td><td>ACOS · Campaña Rentabilidad</td><td>2.35%</td><td>3.86%</td><td class="warn-cell">▲ +64.3%</td><td>–</td><td>–</td></tr>
+        <tr><td><span style="background:#e8eaf6;color:#3949ab;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Ads</span></td><td>Ventas por publicidad</td><td>8</td><td>3</td><td class="bad">▼ -62.5%</td><td>0</td><td class="bad">▼ -100%</td></tr>
+        <tr><td><span style="background:#fff3cd;color:#856404;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Promo</span></td><td>Ventas Brutas (ARS)</td><td>$43.379.615</td><td>$15.577.394</td><td class="bad">▼ -64.1%</td><td>$60.921.605</td><td class="good">▲ +291.1%</td></tr>
+        <tr><td><span style="background:#fff3cd;color:#856404;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Promo</span></td><td>Visitas</td><td>38.910</td><td>65.527</td><td class="good">▲ +68.4%</td><td>8.727</td><td class="bad">▼ -86.7%</td></tr>
+        <tr><td><span style="background:#fff3cd;color:#856404;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Promo</span></td><td>Unidades vendidas</td><td>71</td><td>55</td><td class="bad">▼ -22.5%</td><td>35 (parcial)</td><td>En curso</td></tr>
+        <tr><td><span style="background:#fff3cd;color:#856404;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Promo</span></td><td>Ticket promedio (ARS)</td><td>$611.000</td><td>$1.298.116</td><td class="good">▲ +112.5%</td><td>$2.343.139</td><td class="good">▲ +80.5%</td></tr>
+        <tr><td><span style="background:#fff3cd;color:#856404;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700">Promo</span></td><td>Cant. ventas (transacciones)</td><td>68</td><td>12</td><td class="bad">▼ -82.4%</td><td>26 (parcial)</td><td class="good">▲ +116.7%</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title"><span>📢</span> Ingresos Ads vs Inversión</div>
+      <canvas id="chartIngvsInv"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span>🏷️</span> Ventas Brutas Promociones</div>
+      <canvas id="chartVarPromo"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PROMOCIONES ===== -->
+<div id="campanas" class="section">
+  <div class="month-selector">
+    <button class="month-btn active" onclick="filterMonth('all',this)">Todas</button>
+    <button class="month-btn" onclick="filterMonth('enero',this)">Enero</button>
+    <button class="month-btn" onclick="filterMonth('febrero',this)">Febrero</button>
+    <button class="month-btn" onclick="filterMonth('marzo',this)">Marzo</button>
+    <button class="month-btn" onclick="filterMonth('conVentas',this)">✅ Con ventas</button>
+    <button class="month-btn" onclick="filterMonth('sinVentas',this)">❌ Sin ventas</button>
+  </div>
+  <div class="table-card">
+    <table>
+      <thead><tr>
+        <th>Campaña</th><th>Mes</th><th>Estado</th><th>Visitas</th>
+        <th>Ventas</th><th>Conv.</th><th>Unidades</th><th>Ventas Brutas (ARS)</th><th>Ticket Prom. (ARS)</th>
+      </tr></thead>
+      <tbody id="campañasBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ===== CONCLUSIONES ===== -->
+<div id="conclusiones" class="section">
+  <div class="conclusions-grid">
+    <div class="conc-card">
+      <h3>🔍 Conclusiones del Análisis</h3>
+      <ul class="conc-list">
+        <li>
+          <span class="icon">🔴</span>
+          <span><span class="tag red">Urgente</span> <strong>Todas las campañas están pausadas hoy.</strong> Al 08-abr-2026, la cuenta no tiene publicidad activa en ML. Esto corta la visibilidad pagada en un período donde podrían existir campañas como Hot Sale en mayo.</span>
+        </li>
+        <li>
+          <span class="icon">💸</span>
+          <span><span class="tag red">Cuello de botella</span> <strong>Presupuesto diario demasiado bajo para la demanda existente.</strong> La Campaña de Rentabilidad perdió entre el 63% (Ene) y el 95% (Mar) de sus impresiones disponibles por presupuesto insuficiente. Con $2.000/día y ROAS de 42x, se rechazaron oportunidades de ingreso.</span>
+        </li>
+        <li>
+          <span class="icon">📉</span>
+          <span><span class="tag red">Tendencia</span> <strong>Deterioro sostenido y acelerado de todas las métricas de Ads.</strong> Impresiones: -55.8% (Feb) y -54.7% (Mar). Clics: -50.5% y -47.5%. Ingresos: -36.3% y -100%. La caída es sistemática y progresiva, no es ruido puntual.</span>
+        </li>
+        <li>
+          <span class="icon">⭐</span>
+          <span><span class="tag purple">Ads</span> <strong>Campaña de Rentabilidad: la única que realmente funciona.</strong> ROAS 42.53x en enero (objetivo: 9.09x). ACOS 2.35% (muy por debajo del ~11% tolerable). Genera 4 ventas directas y 4 indirectas. Es el único activo publicitario validado.</span>
+        </li>
+        <li>
+          <span class="icon">🌟</span>
+          <span><span class="tag purple">Ads</span> <strong>Campaña Productos Caros: potencial oculto.</strong> Con solo $54K de inversión en febrero y 139 clics, logró ROAS de 53.16x (la más alta del período). Solo 1 venta indirecta, pero el ratio es excepcional. Merece escalar.</span>
+        </li>
+        <li>
+          <span class="icon">👻</span>
+          <span><span class="tag red">Inactivas</span> <strong>4 campañas gastaron presupuesto sin generar ninguna venta en todo el período.</strong> Accesorios, Gran Tamaño, Router y Laser de fibra acumulan inversión en febrero y marzo sin ningún retorno. La Campaña Laser de fibra no mueve ni una impresión en 3 meses.</span>
+        </li>
+        <li>
+          <span class="icon">📊</span>
+          <span><span class="tag">CPC</span> <strong>El CPC de Rentabilidad creció +99% en 3 meses.</strong> De $167 (Ene) a $333 (Mar). Este aumento reduce el margen de eficiencia y puede explicar parcialmente la caída en CVR y ventas. La competencia en ese segmento está aumentando el costo de los clics.</span>
+        </li>
+        <li>
+          <span class="icon">⚠️</span>
+          <span><span class="tag red">Alerta</span> <strong>Marzo: 372 clics, $208K invertidos, $0 en ingresos por Ads.</strong> Es imposible que la CVR sea 0% si en enero y febrero hubo conversiones. Esto puede indicar un problema técnico (stock agotado, fichas desactivadas, error de atribución) más que un problema de performance.</span>
+        </li>
+        <li>
+          <span class="icon">🏷️</span>
+          <span><span class="tag">Promo</span> <strong>Promociones: buena recuperación en marzo (+291% en ventas brutas) pero baja conversión global.</strong> 44% de las 25 campañas cerraron con 0 ventas. El ticket promedio sube sistemáticamente ($611K → $1.3M → $2.3M), señal positiva de mix hacia mayor valor unitario.</span>
+        </li>
+        <li>
+          <span class="icon">🔗</span>
+          <span><span class="tag blue">Diagnóstico</span> <strong>No hay forma de saber si Ads impulsa ventas dentro de Promociones.</strong> Los reportes son independientes. La atribución cruzada (¿el usuario llegó por un Ad y compró en una promo?) no es visible con los datos actuales. Esto genera riesgo de doble conteo o invisibilidad de sinergias.</span>
+        </li>
+      </ul>
+    </div>
+
+    <div class="conc-card">
+      <h3>🚀 Próximos Pasos Recomendados</h3>
+      <ul class="conc-list">
+        <li>
+          <span class="icon">1️⃣</span>
+          <span><span class="tag red">HOY</span> <strong>Reactivar la Campaña de Rentabilidad de inmediato.</strong> Es el único activo publicitario con ROAS comprobado (42x). Cada día pausada representa ingresos potenciales no capturados. Reactivar antes de hacer cualquier otro ajuste.</span>
+        </li>
+        <li>
+          <span class="icon">2️⃣</span>
+          <span><span class="tag red">HOY</span> <strong>Triplicar o cuadriplicar el presupuesto diario de Rentabilidad.</strong> De $2.000 a $8.000–$10.000/día. Con 63–95% de impresiones perdidas por presupuesto y ROAS de 42x, cada peso adicional tiene retorno histórico probado. Es la acción de mayor impacto inmediato.</span>
+        </li>
+        <li>
+          <span class="icon">3️⃣</span>
+          <span><span class="tag red">Esta semana</span> <strong>Diagnosticar qué pasó en marzo con las conversiones a $0.</strong> Verificar: ¿los productos de la Campaña de Rentabilidad tenían stock en marzo? ¿Estaban activas las publicaciones? ¿Hubo cambios de precio? El problema es casi seguramente operativo, no de la campaña en sí.</span>
+        </li>
+        <li>
+          <span class="icon">4️⃣</span>
+          <span><span class="tag green">Alta prioridad</span> <strong>Reactivar y escalar Campaña Productos Caros.</strong> ROAS 53x en febrero con mínima inversión. Subir de $3.000 a $8.000–$12.000/día y monitorear CVR. Asegurarse de que las publicaciones incluidas tengan stock y precios competitivos.</span>
+        </li>
+        <li>
+          <span class="icon">5️⃣</span>
+          <span><span class="tag">Estrategia</span> <strong>Pausar definitivamente Accesorios, Gran Tamaño, Router y Laser de fibra.</strong> Acumulan inversión sin retorno alguno en todo el período. Redirigir esos presupuestos a Rentabilidad y Productos Caros.</span>
+        </li>
+        <li>
+          <span class="icon">6️⃣</span>
+          <span><span class="tag purple">Ads</span> <strong>Ajustar el ROAS Objetivo de la Campaña de Rentabilidad hacia arriba.</strong> Objetivo actual: 9.09x. ROAS real: 42.5x. Un objetivo más alto mejora el ranking en las subastas y puede reducir el % de impresiones perdidas por ranking (actualmente 3–21%).</span>
+        </li>
+        <li>
+          <span class="icon">7️⃣</span>
+          <span><span class="tag">Promo</span> <strong>Alinear el catálogo de Product Ads con las promociones activas.</strong> Si los productos en Ads no coinciden con los incluidos en las promociones, se pierde sinergia. El período de mayor venta en promociones (enero, marzo) debería tener Ads corriendo sobre los mismos SKUs.</span>
+        </li>
+        <li>
+          <span class="icon">8️⃣</span>
+          <span><span class="tag">Promo</span> <strong>Activar descuento compartido con ML en las campañas de mayor tráfico.</strong> Actualmente ninguna de las 25 promociones comparte descuento. Esta opción puede mejorar el posicionamiento orgánico dentro de ML sin costo adicional de Ads.</span>
+        </li>
+        <li>
+          <span class="icon">9️⃣</span>
+          <span><span class="tag blue">Medición</span> <strong>Configurar seguimiento de atribución cruzada entre Ads y Promociones.</strong> Hoy es imposible saber si los 1.433 clics de enero en Ads terminaron comprando en alguna de las promociones activas ese mes. Unificar el análisis por fecha y producto es clave para tomar mejores decisiones de inversión.</span>
+        </li>
+        <li>
+          <span class="icon">🔟</span>
+          <span><span class="tag green">Calendario</span> <strong>Planificar activación para Hot Sale (mayo 2026) con anticipación.</strong> Las campañas deben estar activas y con presupuesto elevado al menos 2 semanas antes para que el algoritmo de ML aprenda y posicione bien los anuncios antes del pico de tráfico.</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+</div>
+<footer>Dashboard · Product Ads + Promociones · Mercado Libre · Generado 08-abr-2026 · Período: Ene–Abr 2026 (últimos 90 días)</footer>
+
+<script>
+const meses = ['Enero','Febrero','Marzo'];
+const inversion = [240000, 248163, 208000];
+const ingresosAds = [10206610, 6505153, 0];
+const impresiones = [854339, 378180, 171332];
+const clics = [1433, 709, 372];
+const cpcRent = [167.48, 283.16, 333.33];
+
+const campañas = [
+  { nombre:"PREVIA MUNDIAL 2026", mes:"marzo", estado:"Activa", visitas:13000, ventas:0, conv:0, unidades:0, brutas:0 },
+  { nombre:"Hace crecer tus ventas Marzo", mes:"marzo", estado:"Activa", visitas:1399, ventas:0, conv:0, unidades:0, brutas:0 },
+  { nombre:"Potencia tus ventas Marzo", mes:"marzo", estado:"Activa", visitas:2908, ventas:5, conv:0.3, unidades:9, brutas:3473487 },
+  { nombre:"Ofertas en Computacion (Mar)", mes:"marzo", estado:"Activa", visitas:11, ventas:1, conv:9.1, unidades:1, brutas:2123929 },
+  { nombre:"Ofertas Const e Ind Mar", mes:"marzo", estado:"Activa", visitas:696, ventas:4, conv:0.6, unidades:4, brutas:5587930 },
+  { nombre:"Oferta relámpago", mes:"febrero", estado:"Finalizada", visitas:6, ventas:0, conv:0, unidades:0, brutas:0 },
+  { nombre:"CYBER FEST MARZO 2026", mes:"marzo", estado:"Finalizada", visitas:4912, ventas:16, conv:0.3, unidades:16, brutas:6213259 },
+  { nombre:"DESCUENTOS DEL 3/3", mes:"febrero", estado:"Finalizada", visitas:135, ventas:0, conv:0, unidades:0, brutas:0 },
+  { nombre:"VUELTA A CLASES", mes:"febrero", estado:"Finalizada", visitas:15139, ventas:22, conv:0.2, unidades:25, brutas:21613062 },
+  { nombre:"Potencia tus ventas Febrero", mes:"febrero", estado:"Finalizada", visitas:7352, ventas:9, conv:0.1, unidades:9, brutas:12744367 },
+  { nombre:"Hace crecer tus ventas Febrero", mes:"febrero", estado:"Finalizada", visitas:1400, ventas:3, conv:0.8, unidades:11, brutas:89664 },
+  { nombre:"Ofertas Herramientas Febr", mes:"febrero", estado:"Finalizada", visitas:185, ventas:0, conv:0, unidades:0, brutas:0 },
+  { nombre:"Ofertas Industria Febrero", mes:"febrero", estado:"Finalizada", visitas:576, ventas:0, conv:0, unidades:0, brutas:0 },
+  { nombre:"LIQUIDACION DE VERANO", mes:"febrero", estado:"Finalizada", visitas:1842, ventas:0, conv:0, unidades:0, brutas:0 },
+  { nombre:"Carnaval del Credito 1", mes:"febrero", estado:"Finalizada", visitas:1625, ventas:0, conv:0, unidades:0, brutas:0 },
+  { nombre:"FULL WEEK °2", mes:"febrero", estado:"Finalizada", visitas:646, ventas:0, conv:0, unidades:0, brutas:0 },
+  { nombre:"CAMPAÑA VERANO", mes:"enero", estado:"Finalizada", visitas:1106, ventas:0, conv:0, unidades:0, brutas:0 },
+  { nombre:"Ofertas en Computacion (Ene)", mes:"enero", estado:"Finalizada", visitas:1177, ventas:1, conv:0.1, unidades:1, brutas:2180961 },
+  { nombre:"Hace crecer tus ventas Enero", mes:"enero", estado:"Finalizada", visitas:3154, ventas:6, conv:0.3, unidades:8, brutas:7375614 },
+  { nombre:"Potencia tus ventas Enero", mes:"enero", estado:"Finalizada", visitas:18603, ventas:15, conv:0.1, unidades:15, brutas:17642516 },
+  { nombre:"Ofertas Industria Enero", mes:"enero", estado:"Finalizada", visitas:9487, ventas:27, conv:0.3, unidades:28, brutas:27581613 },
+  { nombre:"Ofertas Herramientas Ene", mes:"enero", estado:"Finalizada", visitas:1625, ventas:15, conv:0.9, unidades:15, brutas:4078625 },
+  { nombre:"FULL WEEK °1", mes:"enero", estado:"Finalizada", visitas:4260, ventas:2, conv:0, unidades:2, brutas:3423905 },
+  { nombre:"👑 REYES MAGOS 👑", mes:"enero", estado:"Finalizada", visitas:3501, ventas:2, conv:0.1, unidades:2, brutas:5123910 },
+];
+
+const fmtARS = v => v===0?'$0':'$'+Math.round(v).toLocaleString('es-AR');
+const fmtPct = v => v===0?'<span style="color:#e74c3c">0%</span>':`<span style="color:${v>=1?'#27ae60':'#333'}">${v.toFixed(1)}%</span>`;
+
+function mkChart(id,type,labels,datasets,opts={}) {
+  const el=document.getElementById(id); if(!el) return;
+  new Chart(el.getContext('2d'),{type,data:{labels,datasets},options:{responsive:true,plugins:{legend:{display:datasets.length>1}},...opts}});
+}
+
+mkChart('chartAdsROAS','bar',meses,[
+  {label:'Ingresos Ads',data:ingresosAds,backgroundColor:'#27ae60',borderRadius:6,yAxisID:'y'},
+  {label:'Inversión',data:inversion,backgroundColor:'#2d3277',borderRadius:6,yAxisID:'y'}
+],{scales:{y:{ticks:{callback:v=>'$'+Math.round(v/1e6)+'M'}}},plugins:{legend:{display:true,position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmtARS(c.raw)}}}});
+
+mkChart('chartImpClics','line',meses,[
+  {label:'Impresiones',data:impresiones,borderColor:'#2d3277',backgroundColor:'rgba(45,50,119,0.1)',yAxisID:'y',tension:.3,fill:true,pointRadius:6},
+  {label:'Clics',data:clics,borderColor:'#f39c12',backgroundColor:'transparent',yAxisID:'y2',tension:.3,pointRadius:6,borderDash:[5,3]}
+],{scales:{y:{position:'left',ticks:{callback:v=>Math.round(v/1000)+'K'}},y2:{position:'right',grid:{drawOnChartArea:false}}},plugins:{legend:{display:true,position:'bottom'}}});
+
+const ventasPromo=[43379615,15577394,60921605];
+mkChart('chartVentasPromo','bar',meses,[{label:'Ventas Brutas',data:ventasPromo,backgroundColor:['#FFE600','#e74c3c','#27ae60'],borderRadius:8}],{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtARS(c.raw)}}},scales:{y:{ticks:{callback:v=>'$'+Math.round(v/1e6)+'M'}}}});
+
+mkChart('chartCPC','line',meses,[{label:'CPC',data:cpcRent,borderColor:'#e74c3c',backgroundColor:'rgba(231,76,60,0.1)',fill:true,tension:.3,pointRadius:8,pointBackgroundColor:'#e74c3c'}],{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'CPC: $'+c.raw.toFixed(0)}}},scales:{y:{ticks:{callback:v=>'$'+v}}}});
+
+// % perdidas presupuesto (prom campañas con datos)
+mkChart('chartImprPerdidas','bar',meses,[
+  {label:'% Perdidas por Presupuesto',data:[63,94,97],backgroundColor:'#e74c3c',borderRadius:6},
+  {label:'% Perdidas por Ranking',data:[21,3.25,1.25],backgroundColor:'#f39c12',borderRadius:6}
+],{scales:{y:{max:100,ticks:{callback:v=>v+'%'}}},plugins:{legend:{display:true,position:'bottom'}}});
+
+// CPC por campaña Feb
+mkChart('chartCPCcampana','bar',['Rentabilidad','Prod.Caros','GranTamaño','Router','Accesorios'],[{
+  label:'CPC Feb 2026',
+  data:[283,388,621,750,818],
+  backgroundColor:['#27ae60','#f39c12','#e74c3c','#e74c3c','#e74c3c'],
+  borderRadius:6
+}],{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'CPC: $'+c.raw}}},scales:{y:{ticks:{callback:v=>'$'+v}}}});
+
+mkChart('chartIngvsInv','bar',meses,[
+  {label:'Ingresos Ads',data:ingresosAds,backgroundColor:'#27ae60',borderRadius:6},
+  {label:'Inversión',data:inversion,backgroundColor:'#2d3277',borderRadius:6}
+],{plugins:{legend:{display:true,position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmtARS(c.raw)}}},scales:{y:{ticks:{callback:v=>'$'+Math.round(v/1e6)+'M'}}}});
+
+mkChart('chartVarPromo','line',meses,[{label:'Ventas Brutas Promo',data:ventasPromo,borderColor:'#FFE600',backgroundColor:'rgba(255,230,0,0.15)',fill:true,tension:.3,pointRadius:8,pointBackgroundColor:['#FFE600','#e74c3c','#27ae60']}],{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtARS(c.raw)}}},scales:{y:{ticks:{callback:v=>'$'+Math.round(v/1e6)+'M'}}}});
+
+// TABLE
+function renderTable(filter){
+  const body=document.getElementById('campañasBody');
+  const filtered=filter==='all'?campañas:filter==='conVentas'?campañas.filter(c=>c.ventas>0):filter==='sinVentas'?campañas.filter(c=>c.ventas===0):campañas.filter(c=>c.mes===filter);
+  body.innerHTML=filtered.map(c=>{
+    const t=c.ventas>0?fmtARS(Math.round(c.brutas/c.ventas)):'-';
+    return `<tr><td><strong>${c.nombre}</strong></td><td style="text-transform:capitalize">${c.mes}</td><td><span class="badge ${c.estado.toLowerCase()}">${c.estado}</span></td><td>${c.visitas.toLocaleString('es-AR')}</td><td>${c.ventas}</td><td>${fmtPct(c.conv)}</td><td>${c.unidades}</td><td>${fmtARS(c.brutas)}</td><td>${t}</td></tr>`;
+  }).join('');
+}
+function filterMonth(f,btn){document.querySelectorAll('.month-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderTable(f);}
+renderTable('all');
+
+function showTab(id,el){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+}
+</script>
+</body>
+</html>
